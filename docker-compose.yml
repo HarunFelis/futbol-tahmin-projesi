@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: futbol
+      POSTGRES_PASSWORD: futbol
+      POSTGRES_DB: futbol
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # İlk açılışta şema otomatik kurulur
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./db/features.sql:/docker-entrypoint-initdb.d/02_features.sql:ro
+      - ./db/simulation.sql:/docker-entrypoint-initdb.d/03_simulation.sql:ro
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+
+volumes:
+  pgdata:
+  mongodata:
