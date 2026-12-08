@@ -1,3 +1,9 @@
+# Tek komutla bütün sistem:  docker compose up -d --build
+#   PostgreSQL :5432   MongoDB :27017   Flask API :5000 (Swagger: /apidocs)   Panel :8501
+x-app-env: &app-env
+  PG_DSN: postgresql://futbol:futbol@postgres:5432/futbol
+  MONGO_URI: mongodb://mongo:27017
+
 services:
   postgres:
     image: postgres:16
@@ -13,6 +19,10 @@ services:
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./db/features.sql:/docker-entrypoint-initdb.d/02_features.sql:ro
       - ./db/simulation.sql:/docker-entrypoint-initdb.d/03_simulation.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U futbol -d futbol"]
+      interval: 3s
+      retries: 30
 
   mongo:
     image: mongo:7
@@ -21,6 +31,41 @@ services:
     volumes:
       - mongodata:/data/db
 
+  # Bir kez çalışıp biter: veritabanı boşsa Kaggle verisini aktarır ve modelleri eğitir
+  setup:
+    build: .
+    image: futbol-tahmin-app
+    command: python -m etl.init_db
+    environment: *app-env
+    volumes:
+      - ./data:/app/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: futbol-tahmin-app
+    environment: *app-env
+    ports:
+      - "5000:5000"
+    volumes:
+      - models:/app/models
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  panel:
+    image: futbol-tahmin-app
+    command: streamlit run panel.py --server.port 8501 --server.address 0.0.0.0 --server.headless true
+    environment:
+      API_URL: http://api:5000
+      PUBLIC_API_URL: http://localhost:5000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+
 volumes:
   pgdata:
   mongodata:
+  models:

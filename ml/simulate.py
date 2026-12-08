@@ -95,6 +95,8 @@ def predict_week(pg):
     run_id, reason = active_run(pg), None
     if run_id is None:
         reason = "sezon başı"
+    elif not (MODEL_DIR / f"run_{run_id}.joblib").exists():
+        reason = "model dosyası bulunamadı"  # örn. model yerelde eğitildi, API Docker'da çalışıyor
     else:
         n, acc = _recent_accuracy(pg, run_id)
         if n >= RETRAIN_WINDOW and acc < RETRAIN_BELOW:

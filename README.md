@@ -2,27 +2,69 @@
 
 Maç verisi PostgreSQL'de tutulur, model veriyi doğrudan veritabanından çeker,
 tahminlerini (`predictions`) ve model sürümlerini (`model_runs`) yine veritabanına yazar.
+Flask API bu veriyi HTTP/JSON olarak sunar; Streamlit paneli (frontend) yalnızca API'yi çağırır.
 
-## Kurulum
+```
+Tarayıcı ──► Panel (Streamlit :8501) ──HTTP/JSON──► Flask API (:5000) ──► PostgreSQL (:5432)
+                                                        └── model (scikit-learn)
+```
+
+## Docker ile kurulum (tek komut)
 
 1. Kaggle'dan **European Soccer Database** indir, `database.sqlite` dosyasını `data/` klasörüne koy.
-2. Veritabanlarını başlat (şema ilk açılışta otomatik kurulur):
+2. Bütün sistemi başlat:
    ```
-   docker compose up -d
+   docker compose up -d --build
    ```
-3. Python bağımlılıkları ve veri aktarımı (sanal ortam önerilir: `python -m venv .venv`, sonra `.venv\Scripts\activate`):
-   ```
-   pip install -r requirements.txt
-   python etl/import_sqlite.py data/database.sqlite
-   ```
-4. Özelliklerin doğruluğunu kontrol et (form ve Elo Python'da yeniden hesaplanıp SQL ile karşılaştırılır):
-   ```
-   python tests/check_features.py
-   ```
-5. Modelleri eğit; sonuçlar `model_runs` ve `predictions` tablolarına yazılır:
-   ```
-   python ml/train.py
-   ```
+   İlk açılışta `setup` servisi veriyi aktarır ve modelleri eğitir (~1,5 dk). Sonraki açılışlarda
+   veri zaten yüklü olduğu için bu adım atlanır.
+3. Aç:
+   - Panel: http://localhost:8501
+   - API dokümantasyonu (Swagger): http://localhost:5000/apidocs
+
+| Servis | Ne yapar |
+|---|---|
+| `postgres` | Ana veritabanı. Şema (`db/*.sql`) ilk açılışta otomatik kurulur |
+| `mongo` | Karşılaştırma için doküman veritabanı |
+| `setup` | Bir kez çalışıp biter: veri aktarımı + model eğitimi (`etl/init_db.py`) |
+| `api` | Flask API, gunicorn ile (`api/app.py`) |
+| `panel` | Streamlit paneli (`panel.py`) |
+
+Durdurmak için `docker compose stop` (veriler kalır). Her şeyi silmek için `docker compose down -v`.
+
+## Docker olmadan geliştirme
+
+Veritabanları yine Docker'da, Python kodu bilgisayarda çalışır:
+```
+docker compose up -d postgres mongo
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python etl/import_sqlite.py data/database.sqlite
+python ml/train.py
+python -m api.app              # API: http://localhost:5000/apidocs
+streamlit run panel.py         # ayrı bir terminalde
+```
+
+## API
+
+| İstek | Ne yapar |
+|---|---|
+| `GET /api/health` | Servis ve veritabanı ayakta mı |
+| `GET /api/status` | Oynanan maç, model/bahisçi doğruluğu, aktif model |
+| `GET /api/predictions?state=pending\|last` | Bekleyen ya da son oynanan haftanın tahminleri |
+| `GET /api/accuracy/weekly` | Hafta hafta doğruluk |
+| `GET /api/model-runs` | Model sürümleri |
+| `POST /api/simulation/predict` | Sıradaki haftayı tahmin et |
+| `POST /api/simulation/play?weeks=1` | Sonuçları gir (weeks > 1: birkaç hafta ilerle) |
+| `POST /api/simulation/reset` | Sezonu başa sar |
+
+## Testler
+
+```
+python tests/check_features.py   # form/Elo SQL ile Python'da bağımsız hesap aynı mı, sızıntı var mı
+python tests/test_api.py         # API uçtan uca (DİKKAT: simülasyonu sıfırlar)
+```
 
 ## Model sonuçları (test: 2015/16 sezonu, bahis oranı olan 2.905 maç)
 
@@ -47,8 +89,8 @@ oynanmış bütün maçlarla yeniden eğitilir (`model_runs` tablosuna yeni sat�
 python -m ml.simulate reset     # sezonu başa sar
 python -m ml.simulate week      # bir hafta oynat
 python -m ml.simulate season    # bütün sezonu oynat (~2 dk)
-streamlit run panel.py          # panel: http://localhost:8501
 ```
+Aynı işlemler panelden ve API'den de yapılabilir.
 
 `ml/train.py` simülasyondan önce ya da sezon bittikten sonra çalıştırılmalı: simülasyon ortasında
 2015/16 sonuçları gizli olduğu için test seti boş kalır.
@@ -86,14 +128,18 @@ yalnızca Elo yuvarlaması yüzünden 2 maçlık fark var.
 
 | Yol | İçerik |
 |---|---|
-| `docker-compose.yml` | PostgreSQL 16 + MongoDB 7 |
+| `docker-compose.yml` | Bütün servisler: PostgreSQL 16, MongoDB 7, setup, API, panel |
+| `Dockerfile` | API, panel ve setup'ın ortak imajı (Python 3.12) |
+| `api/app.py` | Flask API ve Swagger |
+| `etl/init_db.py` | Docker ilk kurulum adımı |
+| `tests/test_api.py` | API uçtan uca testi |
 | `db/schema.sql` | Tablolar, indeksler, `live_accuracy` view'ı |
 | `db/features.sql` | Form/Elo hesabı ve `match_features` view'ı |
 | `tests/check_features.py` | SQL özelliklerinin bağımsız doğrulaması |
 | `ml/train.py` | Eğitim, test, sonuçları veritabanına yazma |
 | `db/simulation.sql` | `result_feed` tablosu, `sim_weekly_accuracy` view'ı |
 | `ml/simulate.py` | Hafta hafta tahmin, sonuç girişi, yeniden eğitim |
-| `panel.py` | Streamlit paneli |
+| `panel.py` | Streamlit paneli (frontend, API'yi çağırır) |
 | `ml/compare_mongo.py` | PostgreSQL ve MongoDB karşılaştırması |
 | `docs/mongo_vs_postgres.md` | Karşılaştırma sonuçları |
 | `etl/import_sqlite.py` | SQLite → PostgreSQL aktarımı (CSV yok) |
