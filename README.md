@@ -21,8 +21,9 @@ Tarayıcı ──► Panel (Streamlit :8501) ──HTTP/JSON──► Flask API 
 3. Aç:
    - Panel: http://localhost:8501
    - API dokümantasyonu (Swagger): http://localhost:5000/apidocs
-   - Tablolar (Adminer): http://localhost:8080 — Sistem: PostgreSQL, Sunucu: `postgres`,
-     kullanıcı / parola / veritabanı: `futbol`
+   - Tablolar (pgAdmin): http://localhost:5050 — soldaki `Servers → futbol` hazır kayıtlı,
+     ilk tıklamada veritabanı parolası sorulur: `futbol`. Tablolar: futbol → Databases → futbol →
+     Schemas → public → Tables (sağ tık → View/Edit Data)
 
 | Servis | Ne yapar |
 |---|---|
@@ -31,7 +32,7 @@ Tarayıcı ──► Panel (Streamlit :8501) ──HTTP/JSON──► Flask API 
 | `setup` | Bir kez çalışıp biter: veri aktarımı + model eğitimi (`etl/init_db.py`) |
 | `api` | Flask API, gunicorn ile (`api/app.py`) |
 | `panel` | Streamlit paneli (`panel.py`) |
-| `adminer` | Veritabanını tarayıcıda görmek için (tablolar, SQL sorgusu) |
+| `pgadmin` | Veritabanını tarayıcıda görmek için (tablolar, sorgu editörü). Sunucu kaydı: `db/pgadmin_servers.json` |
 
 Durdurmak için `docker compose stop` (veriler kalır). Her şeyi silmek için `docker compose down -v`.
 

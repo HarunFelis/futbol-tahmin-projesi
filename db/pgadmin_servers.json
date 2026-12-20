@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "futbol",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "futbol",
+      "Username": "futbol",
+      "SSLMode": "prefer"
+    }
+  }
+}

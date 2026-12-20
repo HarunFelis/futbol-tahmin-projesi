@@ -1,5 +1,5 @@
 # Tek komutla bütün sistem:  docker compose up -d --build
-#   PostgreSQL :5432   MongoDB :27017   Flask API :5000 (Swagger: /apidocs)   Panel :8501   Adminer :8080
+#   PostgreSQL :5432   MongoDB :27017   Flask API :5000 (Swagger: /apidocs)   Panel :8501   pgAdmin :5050
 x-app-env: &app-env
   PG_DSN: postgresql://futbol:futbol@postgres:5432/futbol
   MONGO_URI: mongodb://mongo:27017
@@ -65,14 +65,20 @@ services:
     depends_on:
       - api
 
-  # Tabloları tarayıcıda görmek için: http://localhost:8080
-  # Sistem: PostgreSQL, Sunucu: postgres, kullanıcı/şifre/veritabanı: futbol
-  adminer:
-    image: adminer
+  # Tabloları tarayıcıda görmek için: http://localhost:5050
+  # Soldaki "futbol" sunucusu hazır kayıtlı; ilk tıklamada veritabanı parolası sorulur: futbol
+  pgadmin:
+    image: dpage/pgadmin4
     environment:
-      ADMINER_DEFAULT_SERVER: postgres
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: futbol
+      PGADMIN_CONFIG_SERVER_MODE: "False"   # tek kullanıcı, yerel kullanım: pgAdmin giriş ekranı yok
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
     ports:
-      - "8080:8080"
+      - "5050:80"
+    volumes:
+      - ./db/pgadmin_servers.json:/pgadmin4/servers.json:ro
+      - pgadmindata:/var/lib/pgadmin
     depends_on:
       - postgres
 
@@ -80,3 +86,4 @@ volumes:
   pgdata:
   mongodata:
   models:
+  pgadmindata:
